@@ -10,6 +10,7 @@ import android.text.format.DateUtils
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
@@ -19,7 +20,6 @@ import android.widget.TimePicker
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updatePadding
 
 class MainActivity : AppCompatActivity() {
 
@@ -36,7 +36,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        applyInsets(findViewById(R.id.root))
+        applyInsets()
 
         statusText = findViewById(R.id.status_text)
         progressBar = findViewById(R.id.progress_bar)
@@ -96,17 +96,22 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
     }
 
-    /** Targeting SDK 35+ draws the app behind the system bars. */
-    private fun applyInsets(root: View) {
-        val pad = root.paddingLeft
-        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+    /**
+     * Android 15+ draws the app behind the system bars. Pads the whole window content and
+     * consumes the insets, because AppCompat moves only the action bar down and lets it
+     * cover the top of the page.
+     */
+    private fun applyInsets() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
+        val frame = (window.decorView as ViewGroup).getChildAt(0)
+        ViewCompat.setOnApplyWindowInsetsListener(frame) { v, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or
                     WindowInsetsCompat.Type.displayCutout() or
                     WindowInsetsCompat.Type.ime()
             )
-            v.updatePadding(pad + bars.left, pad + bars.top, pad + bars.right, pad + bars.bottom)
-            insets
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            WindowInsetsCompat.CONSUMED
         }
     }
 
