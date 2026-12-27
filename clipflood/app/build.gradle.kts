@@ -1,11 +1,21 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
 
+// Keystore settings: local.properties (gitignored) first, then Gradle properties.
+val localProperties = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+
+fun keystoreProperty(name: String): String? =
+    localProperties.getProperty("keystore.$name") ?: findProperty("keystore.$name") as? String
+
 android {
     namespace = "works.eub.clipflood"
-    compileSdk = 34
+    compileSdk = 36
     buildFeatures {
         buildConfig = true
     }
@@ -13,17 +23,20 @@ android {
     defaultConfig {
         applicationId = "works.eub.clipflood"
         minSdk = 26
-        targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        targetSdk = 36
+        versionCode = 2
+        versionName = "1.1"
     }
 
     signingConfigs {
-        create("release") {
-            storeFile = file(project.properties["keystore.file"] ?: "NONE")
-            storePassword = project.properties["keystore.password"] as? String ?: ""
-            keyAlias = project.properties["keystore.keyAlias"] as? String ?: ""
-            keyPassword = project.properties["keystore.keyPassword"] as? String ?: ""
+        // Without a keystore, release builds are left unsigned.
+        keystoreProperty("file")?.let { path ->
+            create("release") {
+                storeFile = file(path)
+                storePassword = keystoreProperty("password")
+                keyAlias = keystoreProperty("keyAlias")
+                keyPassword = keystoreProperty("keyPassword")
+            }
         }
     }
 
@@ -31,7 +44,7 @@ android {
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs["release"]
+            signingConfig = signingConfigs.findByName("release")
         }
     }
     compileOptions {
@@ -46,4 +59,5 @@ android {
 dependencies {
     implementation("androidx.core:core-ktx:1.12.0")
     implementation("androidx.appcompat:appcompat:1.6.1")
+    testImplementation("junit:junit:4.13.2")
 }

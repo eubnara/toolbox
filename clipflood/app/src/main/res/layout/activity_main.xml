@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:padding="16dp">
@@ -11,18 +12,19 @@
         android:gravity="center_horizontal">
 
         <TextView
-            android:layout_width="wrap_content"
+            android:id="@+id/not_samsung_text"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="ClipFlood"
-            android:textSize="20sp"
-            android:textStyle="bold"
-            android:layout_marginBottom="16dp" />
+            android:text="@string/not_samsung"
+            android:textColor="#B00020"
+            android:layout_marginBottom="16dp"
+            android:visibility="gone" />
 
         <TextView
             android:id="@+id/status_text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Ready"
+            android:text="@string/status_ready"
             android:layout_marginBottom="16dp" />
 
         <ProgressBar
@@ -37,7 +39,7 @@
             android:layout_width="match_parent"
             android:layout_height="48dp"
             android:layout_marginTop="24dp"
-            android:text="Flood clips" />
+            android:text="@string/flood_now" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -50,16 +52,24 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Flood count:" />
+                android:id="@+id/count_label"
+                android:labelFor="@id/count_input" />
 
             <EditText
                 android:id="@+id/count_input"
                 android:layout_width="100dp"
-                android:layout_height="40dp"
+                android:layout_height="48dp"
                 android:inputType="number"
-                android:gravity="center"
-                android:text="70" />
+                android:maxLength="4"
+                android:gravity="center" />
         </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/flood_note"
+            android:textSize="12sp"
+            android:layout_marginTop="8dp" />
 
         <View
             android:layout_width="match_parent"
@@ -70,7 +80,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Schedule"
+            android:text="@string/schedule_title"
             android:textSize="16sp"
             android:textStyle="bold"
             android:layout_marginBottom="12dp" />
@@ -79,7 +89,7 @@
             android:id="@+id/schedule_check"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Enable daily schedule" />
+            android:text="@string/schedule_enable" />
 
         <TimePicker
             android:id="@+id/schedule_time"
@@ -94,6 +104,27 @@
             android:layout_height="wrap_content"
             android:text=""
             android:layout_marginTop="8dp" />
+
+        <LinearLayout
+            android:id="@+id/battery_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginTop="16dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/battery_note"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btn_battery"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:text="@string/battery_open" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/version_text"

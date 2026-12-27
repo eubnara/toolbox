@@ -1,20 +1,23 @@
 package works.eub.clipflood
 
-import android.Manifest
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.pm.PackageManager
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
+import android.text.format.DateUtils
+import android.view.View
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.TimePicker
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 
 class MainActivity : AppCompatActivity() {
 
@@ -26,90 +29,136 @@ class MainActivity : AppCompatActivity() {
     private lateinit var scheduleCheck: CheckBox
     private lateinit var scheduleTime: TimePicker
     private lateinit var scheduleStatus: TextView
-
-    private var running = false
-
-    private val notifPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private lateinit var batteryGroup: View
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-
-        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        applyInsets(findViewById(R.id.root))
 
         statusText = findViewById(R.id.status_text)
         progressBar = findViewById(R.id.progress_bar)
         floodBtn = findViewById(R.id.btn_flood)
         countInput = findViewById(R.id.count_input)
         countInput.setText(Scheduler.count(this).toString())
+        findViewById<TextView>(R.id.count_label).text =
+            getString(R.string.flood_count, Scheduler.MIN_COUNT, Scheduler.MAX_COUNT)
         scheduleCheck = findViewById(R.id.schedule_check)
         scheduleTime = findViewById(R.id.schedule_time)
         scheduleStatus = findViewById(R.id.schedule_status)
+        batteryGroup = findViewById(R.id.battery_group)
+        findViewById<Button>(R.id.btn_battery).setOnClickListener { openAppSettings() }
 
-        floodBtn.setOnClickListener {
-            val count = countInput.text.toString().toIntOrNull() ?: Scheduler.DEFAULT_COUNT
-            Scheduler.setCount(this, count)
-            countInput.setText(count.toString())
-            runFlood(count)
+        if (!Build.MANUFACTURER.equals("samsung", ignoreCase = true)) {
+            findViewById<View>(R.id.not_samsung_text).visibility = View.VISIBLE
         }
 
-        scheduleCheck.setOnCheckedChangeListener { _, on -> updateSchedule(on) }
+        floodBtn.setOnClickListener { runFlood(saveCount()) }
 
-        val h = Scheduler.hour(this)
-        val m = Scheduler.minute(this)
-        scheduleTime.hour = h
-        scheduleTime.minute = m
-
-        scheduleTime.setOnTimeChangedListener { _, _, _ -> updateSchedule(scheduleCheck.isChecked) }
+        scheduleTime.hour = Scheduler.hour(this)
+        scheduleTime.minute = Scheduler.minute(this)
         scheduleCheck.isChecked = Scheduler.enabled(this)
-        updateScheduleStatus()
+        scheduleCheck.setOnCheckedChangeListener { _, _ -> updateSchedule() }
+        scheduleTime.setOnTimeChangedListener { _, _, _ -> updateSchedule() }
+        // Registers the job for users who enabled the schedule in a version based on AlarmManager.
+        Scheduler.ensureScheduled(this)
 
         findViewById<TextView>(R.id.version_text).text =
             "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
     }
 
+    override fun onResume() {
+        super.onResume()
+        updateScheduleStatus()
+    }
+
+    override fun onPause() {
+        saveCount()
+        super.onPause()
+    }
+
+    /** Targeting SDK 35+ draws the app behind the system bars. */
+    private fun applyInsets(root: View) {
+        val pad = root.paddingLeft
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.displayCutout() or
+                    WindowInsetsCompat.Type.ime()
+            )
+            v.updatePadding(pad + bars.left, pad + bars.top, pad + bars.right, pad + bars.bottom)
+            insets
+        }
+    }
+
+    /** Stores the entered count, corrected to the allowed range, and returns it. */
+    private fun saveCount(): Int {
+        val text = countInput.text.toString()
+        val count = Scheduler.clampCount(text.toIntOrNull() ?: Scheduler.DEFAULT_COUNT)
+        Scheduler.setCount(this, count)
+        if (text != count.toString()) countInput.setText(count.toString())
+        return count
+    }
+
     private fun runFlood(count: Int) {
-        if (running) return
-        running = true
-        statusText.text = "Injecting $count clips..."
+        floodBtn.isEnabled = false
+        statusText.text = getString(R.string.status_running, count)
         progressBar.max = count
         progressBar.progress = 0
 
         Thread {
-            try {
-                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                for (i in 0 until count) {
-                    cm.setPrimaryClip(ClipData.newPlainText("c", ".$i"))
-                    runOnUiThread { if (!isFinishing) progressBar.progress = i + 1 }
-                }
-                cm.setPrimaryClip(
-                    ClipData.newPlainText("c", ".")
-                )
-                runOnUiThread { if (!isFinishing) statusText.text = "Done! $count clips injected." }
+            val result = try {
+                ClipFlooder.flood(applicationContext, count, onProgress = { done ->
+                    runOnUiThread { progressBar.progress = done }
+                })
+                getString(R.string.status_done, count)
             } catch (e: Exception) {
-                runOnUiThread { if (!isFinishing) statusText.text = "Error: ${e.message}" }
-            } finally {
-                running = false
+                getString(R.string.status_error, e.message)
+            }
+            runOnUiThread {
+                statusText.text = result
+                floodBtn.isEnabled = true
             }
         }.start()
     }
 
-    private fun updateSchedule(on: Boolean) {
-        val h: Int; val m: Int
-        @Suppress("DEPRECATION")
-        fun TimePicker.h() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) hour else currentHour
-        @Suppress("DEPRECATION")
-        fun TimePicker.m() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) minute else currentMinute
-        h = scheduleTime.h()
-        m = scheduleTime.m()
-        Scheduler.set(this, on, h, m, Scheduler.count(this))
+    private fun updateSchedule() {
+        Scheduler.set(this, scheduleCheck.isChecked, scheduleTime.hour, scheduleTime.minute)
         updateScheduleStatus()
     }
 
     private fun updateScheduleStatus() {
-        val next = Scheduler.nextRunTime(this)
-        scheduleStatus.text = if (next != null) "Next run: $next" else ""
+        val lines = mutableListOf<String>()
+        Scheduler.nextRun(this)?.let {
+            lines += getString(R.string.next_run, formatTime(it.timeInMillis))
+        }
+        val last = Scheduler.lastRun(this)
+        if (last > 0) {
+            val label = if (Scheduler.lastRunOk(this)) R.string.last_run else R.string.last_run_failed
+            lines += getString(label, formatTime(last))
+        }
+        scheduleStatus.text = lines.joinToString("\n")
+
+        val unrestricted = getSystemService(PowerManager::class.java)
+            .isIgnoringBatteryOptimizations(packageName)
+        batteryGroup.visibility =
+            if (scheduleCheck.isChecked && !unrestricted) View.VISIBLE else View.GONE
     }
+
+    /**
+     * Only opens the settings screen. The direct exemption dialog needs
+     * REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, which Google Play restricts.
+     */
+    private fun openAppSettings() {
+        startActivity(
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", packageName, null)
+            )
+        )
+    }
+
+    private fun formatTime(millis: Long): String = DateUtils.formatDateTime(
+        this, millis, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME
+    )
 }
