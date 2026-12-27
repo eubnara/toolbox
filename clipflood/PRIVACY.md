@@ -38,7 +38,7 @@ Google Play에서 설치하면 Google이 자체 정책에 따라 설치 통계�
 방침이 바뀌면 이 문서를 수정하고 시행일을 갱신합니다. 변경 이력은 GitHub 저장소에서 볼 수 있습니다.
 
 - 개발자: EUB Works
-- 이메일: eubnara@gmail.com
+- 이메일: eubworks@gmail.com
 
 ---
 
@@ -80,4 +80,4 @@ If you install the app from Google Play, Google may process installation statist
 If this policy changes, this document and its effective date will be updated. The change history is available in the GitHub repository.
 
 - Developer: EUB Works
-- Email: eubnara@gmail.com
+- Email: eubworks@gmail.com
