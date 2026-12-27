@@ -1,3 +1,18 @@
 **/CLAUDE.md
 **/AGENTS.md
 .idea/
+
+# Signing keys and secrets: never commit
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+key.properties
+keystore.properties
+local.properties
+.env
+.env.*
+!.env.example
+client_secret*.json

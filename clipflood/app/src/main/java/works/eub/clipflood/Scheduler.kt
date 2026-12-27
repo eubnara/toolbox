@@ -1,15 +1,10 @@
 package works.eub.clipflood
 
-import android.app.AlarmManager
-import android.app.PendingIntent
-import android.content.BroadcastReceiver
+import android.app.job.JobInfo
+import android.app.job.JobScheduler
+import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
-import android.content.SharedPreferences
-import android.os.Build
-import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Locale
 
 object Scheduler {
 
@@ -18,89 +13,81 @@ object Scheduler {
     private const val KEY_H = "hour"
     private const val KEY_M = "min"
     private const val KEY_COUNT = "count"
+    private const val KEY_LAST_RUN = "last_run"
+    private const val KEY_LAST_RUN_OK = "last_run_ok"
+    private const val JOB_ID = 1
+
     const val DEFAULT_COUNT = 70
+    const val MIN_COUNT = 1
+    const val MAX_COUNT = 500
 
     fun enabled(ctx: Context) = prefs(ctx).getBoolean(KEY_ON, false)
     fun hour(ctx: Context) = prefs(ctx).getInt(KEY_H, 2)
     fun minute(ctx: Context) = prefs(ctx).getInt(KEY_M, 0)
-    fun count(ctx: Context) = prefs(ctx).getInt(KEY_COUNT, DEFAULT_COUNT)
+    fun count(ctx: Context) = clampCount(prefs(ctx).getInt(KEY_COUNT, DEFAULT_COUNT))
+    fun lastRun(ctx: Context) = prefs(ctx).getLong(KEY_LAST_RUN, 0L)
+    fun lastRunOk(ctx: Context) = prefs(ctx).getBoolean(KEY_LAST_RUN_OK, true)
 
     fun setCount(ctx: Context, count: Int) {
-        prefs(ctx).edit().putInt(KEY_COUNT, count).apply()
+        prefs(ctx).edit().putInt(KEY_COUNT, clampCount(count)).apply()
     }
 
-    fun set(ctx: Context, on: Boolean, h: Int, m: Int, c: Int) {
+    fun setLastRun(ctx: Context, millis: Long, ok: Boolean) {
+        prefs(ctx).edit().putLong(KEY_LAST_RUN, millis).putBoolean(KEY_LAST_RUN_OK, ok).apply()
+    }
+
+    fun set(ctx: Context, on: Boolean, h: Int, m: Int) {
         prefs(ctx).edit().apply {
             putBoolean(KEY_ON, on)
             putInt(KEY_H, h)
             putInt(KEY_M, m)
-            putInt(KEY_COUNT, c)
             apply()
         }
-        if (on) scheduleNext(ctx, h, m) else cancel(ctx)
-    }
-
-    fun nextRunTime(ctx: Context): String? {
-        if (!enabled(ctx)) return null
-        val h = hour(ctx); val m = minute(ctx)
-        val cal = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, h)
-            set(Calendar.MINUTE, m)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-            if (before(Calendar.getInstance())) add(Calendar.DAY_OF_MONTH, 1)
-        }
-        val fmt = SimpleDateFormat("MM/dd HH:mm", Locale.getDefault())
-        val label = if (cal.get(Calendar.DAY_OF_YEAR) == Calendar.getInstance().get(Calendar.DAY_OF_YEAR)) "Today" else "Tomorrow"
-        return "$label ${fmt.format(cal.time)}"
-    }
-
-    fun scheduleNext(ctx: Context, h: Int, m: Int) {
-        val cal = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, h)
-            set(Calendar.MINUTE, m)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-            if (before(Calendar.getInstance())) add(Calendar.DAY_OF_MONTH, 1)
-        }
-        val alarm = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val pi = pending(ctx)
-        alarm.setAlarmClock(AlarmManager.AlarmClockInfo(cal.timeInMillis, null), pi)
-    }
-
-    fun cancel(ctx: Context) {
-        val alarm = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        alarm.cancel(pending(ctx))
+        if (on) scheduleNext(ctx) else jobs(ctx).cancel(JOB_ID)
     }
 
     fun reschedule(ctx: Context) {
-        if (enabled(ctx)) scheduleNext(ctx, hour(ctx), minute(ctx))
+        if (enabled(ctx)) scheduleNext(ctx)
     }
 
-    private fun pending(ctx: Context): PendingIntent {
-        val i = Intent(ctx, AlarmReceiver::class.java)
-        return PendingIntent.getBroadcast(ctx, 0, i,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    /**
+     * Schedules only if no job exists. Unlike [reschedule], it keeps a job that is
+     * overdue or running, which would otherwise be replaced by tomorrow's.
+     */
+    fun ensureScheduled(ctx: Context) {
+        if (jobs(ctx).getPendingJob(JOB_ID) == null) reschedule(ctx)
     }
+
+    fun nextRun(ctx: Context): Calendar? =
+        if (enabled(ctx)) nextRunAfter(Calendar.getInstance(), hour(ctx), minute(ctx)) else null
+
+    fun clampCount(count: Int) = count.coerceIn(MIN_COUNT, MAX_COUNT)
+
+    /** First h:m strictly after [now]. */
+    fun nextRunAfter(now: Calendar, h: Int, m: Int): Calendar =
+        (now.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, h)
+            set(Calendar.MINUTE, m)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            if (!after(now)) add(Calendar.DAY_OF_MONTH, 1)
+        }
+
+    /**
+     * One-shot job, re-registered after every run: a periodic job would drift away from h:m.
+     * It never runs early, but the system may delay it (Doze, battery optimization).
+     */
+    private fun scheduleNext(ctx: Context) {
+        val now = Calendar.getInstance()
+        val next = nextRunAfter(now, hour(ctx), minute(ctx))
+        val job = JobInfo.Builder(JOB_ID, ComponentName(ctx, FloodJobService::class.java))
+            .setMinimumLatency(next.timeInMillis - now.timeInMillis)
+            .setPersisted(true)
+            .build()
+        jobs(ctx).schedule(job)
+    }
+
+    private fun jobs(ctx: Context) = ctx.getSystemService(JobScheduler::class.java)
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-}
-
-class AlarmReceiver : BroadcastReceiver() {
-    override fun onReceive(ctx: Context, intent: Intent) {
-        val i = Intent(ctx, FloodService::class.java).apply {
-            putExtra("count", Scheduler.count(ctx))
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            ctx.startForegroundService(i)
-        } else {
-            ctx.startService(i)
-        }
-    }
-}
-
-class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(ctx: Context, i: Intent) {
-        if (i.action == Intent.ACTION_BOOT_COMPLETED) Scheduler.reschedule(ctx)
-    }
 }

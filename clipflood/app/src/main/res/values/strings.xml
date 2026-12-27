@@ -1,4 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">ClipFlood</string>
+    <string name="app_name" translatable="false">ClipFlood</string>
+    <string name="not_samsung">This app is made for Samsung Galaxy devices. It may have no effect on this device.</string>
+    <string name="status_ready">Ready</string>
+    <string name="status_running">Injecting %1$d clips…</string>
+    <string name="status_done">Done. %1$d clips injected.</string>
+    <string name="status_error">Error: %1$s</string>
+    <string name="flood_now">Clear clipboard history</string>
+    <string name="flood_count">Clips to inject (%1$d–%2$d)</string>
+    <string name="flood_note">Pushes old entries out of the Samsung clipboard history with dummy clips. Pinned clips stay. Check your clipboard history afterwards, and raise the number if old entries remain.</string>
+    <string name="schedule_title">Schedule</string>
+    <string name="schedule_enable">Run every day</string>
+    <string name="next_run">Next run: after %1$s</string>
+    <string name="last_run">Last scheduled run: %1$s</string>
+    <string name="last_run_failed">Last scheduled run failed: %1$s</string>
+    <string name="battery_note">To keep the schedule reliable, set Battery to Unrestricted for this app: tap the button, then Battery &gt; Unrestricted.</string>
+    <string name="battery_open">Open app settings</string>
+    <!-- Bilingual on purpose: must be readable in either language. -->
+    <string name="language" translatable="false">Language / 언어</string>
 </resources>
