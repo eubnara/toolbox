@@ -7,6 +7,8 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import android.text.format.DateUtils
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import android.widget.Button
 import android.widget.CheckBox
@@ -47,7 +49,11 @@ class MainActivity : AppCompatActivity() {
         scheduleTime = findViewById(R.id.schedule_time)
         scheduleStatus = findViewById(R.id.schedule_status)
         batteryGroup = findViewById(R.id.battery_group)
-        findViewById<Button>(R.id.btn_battery).setOnClickListener { openAppSettings() }
+        // The direct exemption dialog needs REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+        // which Google Play restricts, so this only opens the app's settings.
+        findViewById<Button>(R.id.btn_battery).setOnClickListener {
+            openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        }
 
         if (!Build.MANUFACTURER.equals("samsung", ignoreCase = true)) {
             findViewById<View>(R.id.not_samsung_text).visibility = View.VISIBLE
@@ -65,6 +71,19 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<TextView>(R.id.version_text).text =
             "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+    }
+
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        // Per-app language settings exist since Android 13.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        menu.add(R.string.language)
+            .setIcon(R.drawable.ic_language)
+            .setOnMenuItemClickListener {
+                openSettings(Settings.ACTION_APP_LOCALE_SETTINGS)
+                true
+            }
+            .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+        return true
     }
 
     override fun onResume() {
@@ -145,17 +164,9 @@ class MainActivity : AppCompatActivity() {
             if (scheduleCheck.isChecked && !unrestricted) View.VISIBLE else View.GONE
     }
 
-    /**
-     * Only opens the settings screen. The direct exemption dialog needs
-     * REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, which Google Play restricts.
-     */
-    private fun openAppSettings() {
-        startActivity(
-            Intent(
-                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.fromParts("package", packageName, null)
-            )
-        )
+    /** Opens a system settings screen for this app. */
+    private fun openSettings(action: String) {
+        startActivity(Intent(action, Uri.fromParts("package", packageName, null)))
     }
 
     private fun formatTime(millis: Long): String = DateUtils.formatDateTime(

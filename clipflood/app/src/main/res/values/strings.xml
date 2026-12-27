@@ -16,4 +16,6 @@
     <string name="last_run_failed">Last scheduled run failed: %1$s</string>
     <string name="battery_note">To keep the schedule reliable, set Battery to Unrestricted for this app: tap the button, then Battery &gt; Unrestricted.</string>
     <string name="battery_open">Open app settings</string>
+    <!-- Bilingual on purpose: must be readable in either language. -->
+    <string name="language" translatable="false">Language / 언어</string>
 </resources>
