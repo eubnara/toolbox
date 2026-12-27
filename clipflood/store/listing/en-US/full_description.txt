@@ -1,0 +1,28 @@
+Are passwords, account numbers and addresses you once copied still sitting in your clipboard history?
+
+Samsung Galaxy phones keep a history of what you copy. It is handy, but anyone holding your unlocked phone can also see things you copied long ago. ClipFlood clears out that history.
+
+Features
+- Clear clipboard history with one tap
+- Clear it automatically every day, at or after a time you choose
+- Keeps the schedule after a restart
+- Adjustable number of clips (1 to 500)
+- English and Korean
+
+How it works
+ClipFlood writes many short, meaningless clips in a row, which pushes older entries out of the history. The default is 70 clips and takes about 7 seconds. Afterwards your clipboard history shows short entries made of a dot and a number.
+
+Privacy
+- Never reads your clipboard
+- No internet permission
+- No ads, analytics or sign-up
+- Source code is public on GitHub: https://github.com/eubnara/toolbox/tree/main/clipflood
+
+Before you use it
+- Made for Samsung Galaxy phones. It may have no effect on devices from other makers.
+- Items pinned in the clipboard are not removed.
+- Depending on your device and One UI version, some older entries may remain. Check your clipboard history afterwards and raise the number if needed.
+- Power saving can delay the scheduled run a little. Setting Battery to Unrestricted makes it more reliable.
+- Cleared entries cannot be recovered. Save anything you need elsewhere first.
+
+ClipFlood is made by an independent developer and is not affiliated with Samsung Electronics. Samsung, Galaxy and One UI are trademarks of Samsung Electronics Co., Ltd.
