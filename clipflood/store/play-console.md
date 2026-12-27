@@ -46,6 +46,6 @@ The app never reads the clipboard, has no internet permission and needs no accou
 |------|------|
 | `images/icon.png` | 512x512, 32비트 PNG |
 | `images/feature-ko.png`, `images/feature-en.png` | 1024x500, 알파 없는 PNG |
-| 휴대전화 스크린샷 | 2~8장, PNG/JPEG, 긴 변이 짧은 변의 2.3배 이하. **아직 없음** |
+| `images/screenshot-{ko,en}-{1,2}.png` | 1080x1920, 알파 없는 PNG (휴대전화용, 언어별 2장) |
 
 스크린샷에는 알림, 개인 정보, 실제로 복사한 내용이 보이지 않게 합니다.
