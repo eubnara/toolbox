@@ -47,6 +47,10 @@ android {
             signingConfig = signingConfigs.findByName("release")
         }
     }
+    bundle {
+        // Ship every language, so that one picked in the per-app settings is always installed.
+        language { enableSplit = false }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
